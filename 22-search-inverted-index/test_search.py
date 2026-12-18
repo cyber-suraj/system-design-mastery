@@ -67,6 +67,15 @@ class SearchAllTest(unittest.TestCase):
         self.assertEqual(index.search_all("purple"), [])
         self.assertEqual(index.search_all("the and"), [])
 
+    def test_search_without_terms_resets_examined(self) -> None:
+        index = index_of("red shoes", "red hat", "blue shoes")
+        for query in ("the and", ""):
+            with self.subTest(query=query):
+                self.assertEqual(index.search_all("red shoes"), [0])
+                self.assertGreater(index.examined, 0)
+                self.assertEqual(index.search_all(query), [])
+                self.assertEqual(index.examined, 0)
+
     def test_single_word_result_is_a_copy(self) -> None:
         index = InvertedIndex()
         index.add(1, "red cat")

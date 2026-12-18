@@ -60,6 +60,7 @@ class InvertedIndex:
 
     def search_all(self, query: str) -> list[int]:
         """Documents containing EVERY query word, by intersecting sorted postings lists."""
+        self.examined = 0
         lists = sorted((self.postings.get(w, []) for w in set(tokenize(query))), key=len)
         if not lists:
             return []
