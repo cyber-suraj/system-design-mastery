@@ -86,6 +86,26 @@ class ElectionTest(unittest.TestCase):
         self.assertEqual(len(new), 1)
         self.assertGreater(new[0][1], old_term)
 
+    def test_majority_leader_stays_in_its_term_when_partition_heals(self) -> None:
+        for seed in range(200):
+            with self.subTest(seed=seed):
+                nodes = cluster(seed=seed)
+                self.assertIsNotNone(nodes.run_until_leader(2000))
+                (old, old_term), = nodes.leaders()
+                nodes.partition({old})
+                for _ in range(200):
+                    nodes.tick()
+                    if len(nodes.leaders()) == 2:
+                        break
+                (new_leader,) = [leader for leader in nodes.leaders() if leader[0] != old]
+                self.assertGreater(new_leader[1], old_term)
+
+                nodes.heal()
+                for _ in range(40):
+                    nodes.tick()
+                    self.assertIn(new_leader, nodes.leaders())
+                self.assertEqual(nodes.leaders(), [new_leader])
+
     def test_a_new_partition_replaces_the_old_one(self) -> None:
         nodes = cluster()
         nodes.partition({0, 1}, {2, 3, 4})

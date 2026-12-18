@@ -79,7 +79,7 @@ Then run `cd 03-consistent-hashing && python demo.py` in its terminal.
 | 10 | [Leader Election](10-leader-election/) | A crashed leader is replaced in 190 ms; during a partition two nodes believe they lead; identical timeouts deadlock 100 of 100 elections |
 | 15 | [Gossip Protocol](15-gossip-protocol/) | 10,000 nodes learn an update in 11 rounds at 2 messages per node per round, even with 30% message loss and 20% of nodes dead |
 | 17 | [Merkle Trees](17-merkle-trees/) | 47 hash comparisons find 3 differences among 100,000 keys, and one hashing shortcut lets a forged dataset match the real root |
-| 18 | [Raft Consensus](18-raft-consensus/) | In 200 randomized crash-and-partition runs: 0 safety violations with Raft's voting rule, 190 without it |
+| 18 | [Raft Consensus](18-raft-consensus/) | In 200 randomized crash-and-partition runs: 0 safety violations with Raft's voting rule, 191 without it |
 
 ### Part 5 · Security
 

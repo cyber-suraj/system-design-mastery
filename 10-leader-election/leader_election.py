@@ -127,8 +127,10 @@ class Cluster:
     def tick(self, step_ms: float = 10) -> None:
         self.now += step_ms
         if self.now >= self._next_heartbeat:
-            for leader in [n for n in self.nodes if n.alive and n.role is Role.LEADER]:
-                self._send_heartbeats(leader)
+            for leader in self.nodes:
+                # An earlier heartbeat in this tick may already have demoted this node.
+                if leader.alive and leader.role is Role.LEADER:
+                    self._send_heartbeats(leader)
             self._next_heartbeat = self.now + self._heartbeat_ms
         # Everyone whose timer ran out becomes a candidate *at the same moment*, before any
         # votes are counted. That's what lets identical timeouts cause split votes.

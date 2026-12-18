@@ -64,22 +64,21 @@ SIMULATION: a key-value store of 3 shards x 3 replicas, built from chapters 03, 
       the 3 replicas of shard-2 hold: ['a,b,', 'a,b,', 'a,b,']
 
 [2/4] Faults: 50 seeded runs of 3 seconds each, then a calm stretch.
-      operations 8,116, client gave up on 29, crashes 168, partitions 181
-      retries sent 708, duplicate copies dropped 168, Raft safety violations 0
+      operations 8,382, client gave up on 29, crashes 165, partitions 181
+      retries sent 697, duplicate copies dropped 168, Raft safety violations 0
       checker: 50 of 50 runs linearizable
 
 [3/4] Bug 1: a leader answers reads from its own copy (local_reads=True).
-      operations 11,256, client gave up on 40, crashes 162, partitions 186
-      retries sent 858, duplicate copies dropped 221, Raft safety violations 0
+      operations 11,420, client gave up on 40, crashes 159, partitions 186
+      retries sent 854, duplicate copies dropped 223, Raft safety violations 0
       checker: 21 of 50 runs linearizable
-      shortest history no single order explains (3 operations):
-        client 4  set k2 '131,'              invoked 1, answered 2
-        client 0  append k2 '136,'           invoked 3, answered 4
-        client 1  get k2 -> '131,'           invoked 5, answered 6
+      shortest history no single order explains (2 operations):
+        client 3  append k1 '5,'             invoked 1, answered 2
+        client 3  get k1 -> None             invoked 3, answered 4
 
 [4/4] Bug 2: replicas don't drop duplicate requests (dedupe=False).
-      operations 8,116, client gave up on 29, crashes 168, partitions 181
-      retries sent 708, duplicate copies dropped 0, Raft safety violations 0
+      operations 8,382, client gave up on 29, crashes 165, partitions 181
+      retries sent 697, duplicate copies dropped 0, Raft safety violations 0
       checker: 43 of 50 runs linearizable
       shortest history no single order explains (3 operations):
         client 3  set k1 '52,'               invoked 1, answered 2
@@ -94,10 +93,10 @@ RESULT: the store passed the checker on 50 of 50 seeded runs. Reads from a leade
 
 What to notice:
 
-- **Part 2: thousands of faults, zero wrong answers.** Across 50 runs, 168 crashes and 181 partitions forced 708 retries, and 168 times a retried request reached the log twice. Each replica dropped those copies. The checker found one valid order for every run. 29 requests got no answer at all before the client gave up; the checker allows each of them to have happened or not.
-- **Part 3: Raft was fine, the reads were not.** Raft safety violations stayed at 0, yet 29 of 50 runs failed. The proof: `131,` was written and acknowledged, then `136,` was appended and acknowledged, and a later read still returned `131,`. An old leader, cut off by a partition or just restarted after a crash, still believes it's leader, and its own copy misses every write the majority made since. Consensus protects the log; it can't protect a read that skips it.
+- **Part 2: hundreds of faults, zero wrong answers.** Across 50 runs, 165 crashes and 181 partitions prompted 697 retries, and 168 times a retried request reached the log twice. Each replica dropped those copies. The checker found one valid order for every run. 29 requests got no answer at all before the client gave up; the checker allows each of them to have happened or not.
+- **Part 3: Raft was fine, the reads were not.** Raft safety violations stayed at 0, yet 29 of 50 runs failed. The proof: an append of `5,` completed, but a later read of the same key found nothing. An old leader, cut off by a partition or just restarted after a crash, still believes it's leader, and its own copy misses every write the majority made since. Consensus protects the log; it can't protect a read that skips it.
 - **Part 4: a retry is a second request.** Without dedupe, 7 of 50 runs failed. One append of `53,` shows up three times in a read. Appending is not safe to repeat, and a client that never heard back has to retry, even though the first copy may already have committed. Notice that `set` alone would never have shown this bug, because writing the same value twice gives the same data. That's why the workload includes `append`.
-- **The proofs are short.** Each run records about 160 requests, but `shrink` cut each failure down to the 3 requests that contradict each other. A proof you can read in five seconds is a bug report someone will fix.
+- **The proofs are short.** Each run records about 160 requests, but `shrink` cut the two examples above down to just 2 or 3 contradictory requests. A proof you can read in five seconds is a bug report someone will fix.
 
 ## Predict, then run
 
@@ -119,9 +118,9 @@ Change one line in [demo.py](demo.py), write down what you expect, then run it. 
 
    <!-- predict: SHARDS, REPLICAS = 3, 3 => SHARDS, REPLICAS = 3, 5 -->
    ```text
-   failed 30; skipping dedupe failed 4. The checker knows nothing about Raft:
+   failed 31; skipping dedupe failed 4. The checker knows nothing about Raft:
    ```
-   No: 30 of 50 runs still fail with reads from a leader's own copy. More replicas make the data harder to lose, but a cut-off leader still believes it's leader and still answers from what it has. Replication doesn't fix a read path that skips the log.
+   No: 31 of 50 runs still fail with reads from a leader's own copy. More replicas make the data harder to lose, but a cut-off leader still believes it's leader and still answers from what it has. Replication doesn't fix a read path that skips the log.
    </details>
 
 3. **`FAULT_CHANCE = 0.2`**: four times as many faults. How short can a proof get?
@@ -132,9 +131,9 @@ Change one line in [demo.py](demo.py), write down what you expect, then run it. 
    shortest history no single order explains (2 operations):
    client 4  append k0 '1,'             invoked 1, answered 2
    client 5  get k0 -> None             invoked 3, answered 4
-   operations 5,331, client gave up on 25, crashes 590, partitions 722
+   operations 5,153, client gave up on 27, crashes 601, partitions 712
    ```
-   Two requests. An append was acknowledged, and a read that started after it found nothing at all: the read reached an old leader that had missed the append completely. Meanwhile the correct store still passes 50 of 50 runs, through 590 crashes and 722 partitions.
+   Two requests. An append was acknowledged, and a read that started after it found nothing at all: the read reached an old leader that had missed the append completely. Meanwhile the correct store still passes 50 of 50 runs, through 601 crashes and 712 partitions.
    </details>
 
 ## How it's done in production
