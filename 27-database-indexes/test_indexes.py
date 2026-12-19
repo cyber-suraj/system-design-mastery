@@ -57,6 +57,25 @@ class BufferPoolTest(unittest.TestCase):
         pool.flush()  # nothing is dirty any more
         self.assertEqual(pool.writes, 2)
 
+    def test_flush_preserves_eviction_order(self) -> None:
+        pool = BufferPool(3)
+        pool.write("old")
+        pool.read("middle")
+        pool.write("recent")
+        pool.flush()
+        self.assertEqual(pool.writes, 2)
+
+        pool.read("new")
+        before = pool.reads
+        pool.read("recent")
+        self.assertEqual(pool.reads, before)
+        pool.read("middle")
+        self.assertEqual(pool.reads, before)
+        pool.read("old")
+        self.assertEqual(pool.reads, before + 1)
+        pool.flush()
+        self.assertEqual(pool.writes, 2)
+
 
 class BTreeTest(unittest.TestCase):
     def check_shape(self, tree: BTree) -> None:

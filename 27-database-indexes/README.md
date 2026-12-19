@@ -34,7 +34,7 @@ The catch moves to reads: a key might be in any of the files. Each file therefor
 
 All in [indexes.py](indexes.py). It's longer than most chapters (234 lines), because the lesson is the contrast between two structures:
 
-- [`BufferPool`](indexes.py#L44-L72) counts disk trips. It's [chapter 02](../02-lru-cache/)'s LRU cache with one flag per page: is it dirty? A dirty page costs a write only when it's evicted ([line 65](indexes.py#L65)), so 50 changes to a page that stays in memory cost one write.
+- [`BufferPool`](indexes.py#L44-L72) counts disk trips. It's [chapter 02](../02-lru-cache/)'s LRU cache with one flag per page: is it dirty? A dirty page costs a write only when it's evicted ([line 65](indexes.py#L65)), so 50 changes to a page that stays in memory cost one write. Flushing writes each dirty page once without changing which page gets evicted next.
 - [`BTree._insert`](indexes.py#L101-L119) walks down to the leaf, changes it, and lets splits travel back up. [`BTree._split`](indexes.py#L121-L134) halves a full page. When the split reaches the root, [`BTree.put`](indexes.py#L94-L99) adds a level: a B-tree grows at the top, which is why every leaf is always at the same depth.
 - [`BTree.range`](indexes.py#L149-L160) finds the first key, then follows the links between leaves. Sorted order is what makes `BETWEEN` and `ORDER BY` cheap.
 - [`LSMTree.flush`](indexes.py#L197-L212) writes the memtable as a new file. When a level holds `fanout` files, it merges them into one on the next level, oldest first, so newer values win ([line 208](indexes.py#L208)).
