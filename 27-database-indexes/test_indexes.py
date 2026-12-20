@@ -128,6 +128,16 @@ class BTreeTest(unittest.TestCase):
                                  list(range(max(low, 0), min(high, 200))))
         self.assertEqual(list(btree().range(0, 10)), [])
 
+    def test_range_refuses_writes_between_yields(self) -> None:
+        for key in (-0.5, 0):
+            with self.subTest(key=key):
+                tree = btree(range(20), page_size=4)
+                rows = tree.range(0, 1)
+                self.assertEqual(next(rows), (0, "row 0"))
+                tree.put(key, "new")
+                with self.assertRaisesRegex(RuntimeError, "changed during range scan"):
+                    next(rows)
+
     def test_a_lookup_reads_one_page_per_level(self) -> None:
         tree = btree(shuffled(1000), page_size=10)
         tree.pool = BufferPool(50)
@@ -151,6 +161,20 @@ class LSMTreeTest(unittest.TestCase):
         self.assertEqual([tree.get(key) for key in range(500)],
                          [f"row {key}" for key in range(500)])
         self.assertEqual(tree.get(500, "none"), "none")
+
+    def test_int_and_float_spellings_of_a_key_find_each_other(self) -> None:
+        for seed in range(5):
+            rng = random.Random(seed)
+            model, tree = {}, lsm(memtable_size=rng.randint(1, 8))
+            for step in range(200):
+                number = rng.randrange(40)
+                key = rng.choice((number, float(number), number == 1 or number))
+                tree.put(key, step)
+                model[key] = step
+            for number in range(45):
+                for probe in (number, float(number)):
+                    self.assertEqual(tree.get(probe, "none"), model.get(probe, "none"), probe)
+        self.assertEqual(tree.get(1.5, "none"), "none")  # a real fraction is a different key
 
     def test_it_always_agrees_with_a_dict_and_a_btree(self) -> None:
         for seed in range(10):
